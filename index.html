@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>权益商户地图 - 营口</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        :root {
+            --primary: #ff6b35;
+            --bg: #f5f6f8;
+            --card-bg: #ffffff;
+            --text: #1a1a2e;
+            --border: #e8e8ec;
+            --shadow: 0 2px 12px rgba(0,0,0,0.08);
+            --radius: 16px;
+            --radius-sm: 10px;
+            --transition: 0.25s cubic-bezier(0.4,0,0.2,1);
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif; background: var(--bg); color: var(--text); height:100vh; width:100vw; overflow:hidden; -webkit-tap-highlight-color:transparent; user-select:none; }
+        .app-container { display:flex; flex-direction:column; height:100vh; width:100vw; max-width:1400px; margin:0 auto; }
+        .top-bar { background:var(--card-bg); padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; z-index:1000; box-shadow:0 1px 4px rgba(0,0,0,0.06); flex-shrink:0; }
+        .top-bar .logo-area { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+        .top-bar .logo-icon { width:38px; height:38px; background:linear-gradient(135deg,#ff6b35,#ff8f5e); border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#fff; box-shadow:0 3px 10px rgba(255,107,53,0.3); }
+        .top-bar .logo-text { font-size:17px; font-weight:700; color:var(--text); letter-spacing:-0.3px; white-space:nowrap; }
+        .top-bar .logo-subtitle { font-size:11px; color:#999; font-weight:400; letter-spacing:0.5px; }
+        .locate-btn { display:flex; align-items:center; gap:6px; background:#f0f4ff; border:1.5px solid #dde4f5; color:#4a6cf7; padding:9px 16px; border-radius:22px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; transition:var(--transition); flex-shrink:0; }
+        .locate-btn:hover { background:#e4ebff; border-color:#b8c8f8; box-shadow:0 2px 8px rgba(74,108,247,0.2); }
+        .locate-btn:active { transform:scale(0.96); background:#dce4ff; }
+        .locate-btn .locate-dot { width:8px; height:8px; border-radius:50%; background:#4a6cf7; animation:pulse-dot 2s infinite; }
+        @keyframes pulse-dot { 0%,100%{ box-shadow:0 0 0 0 rgba(74,108,247,0.5); } 50%{ box-shadow:0 0 0 10px rgba(74,108,247,0); } }
+        .search-bar-wrap { padding:8px 16px; background:var(--card-bg); flex-shrink:0; border-bottom:1px solid var(--border); }
+        .search-bar-inner { display:flex; align-items:center; background:#f5f6f8; border-radius:24px; padding:10px 16px; gap:10px; border:2px solid transparent; transition:var(--transition); }
+        .search-bar-inner:focus-within { border-color:#ff6b35; background:#fff; box-shadow:0 0 0 4px rgba(255,107,53,0.08); }
+        .search-bar-inner .search-icon { color:#999; flex-shrink:0; font-size:18px; }
+        .search-bar-inner input { flex:1; border:none; background:transparent; font-size:15px; color:var(--text); outline:none; min-width:0; }
+        .search-bar-inner input::placeholder { color:#bbb; }
+        .search-clear { width:24px; height:24px; border-radius:50%; background:#d1d1d6; border:none; color:#fff; cursor:pointer; display:none; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; transition:var(--transition); }
+        .search-clear.visible { display:flex; }
+        .search-clear:hover { background:#b0b0b6; }
+        .tags-scroll-wrap { background:var(--card-bg); padding:10px 16px; flex-shrink:0; border-bottom:1px solid var(--border); }
+        .tags-scroll { display:flex; gap:10px; overflow-x:auto; scrollbar-width:none; -ms-overflow-style:none; padding:2px 0; scroll-behavior:smooth; }
+        .tags-scroll::-webkit-scrollbar { display:none; }
+        .tag-chip { display:flex; align-items:center; gap:5px; padding:9px 15px; border-radius:20px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; transition:var(--transition); border:2px solid transparent; background:#f5f6f8; color:#555; flex-shrink:0; letter-spacing:-0.2px; }
+        .tag-chip:hover { background:#eeeef2; transform:translateY(-1px); }
+        .tag-chip:active { transform:scale(0.95); }
+        .tag-chip.active { background:#1a1a2e; color:#fff; border-color:#1a1a2e; box-shadow:0 4px 14px rgba(26,26,46,0.3); font-weight:700; }
+        .tag-chip .tag-emoji { font-size:16px; }
+        .tag-chip .tag-count { background:rgba(0,0,0,0.1); border-radius:10px; padding:2px 8px; font-size:11px; font-weight:500; }
+        .tag-chip.active .tag-count { background:rgba(255,255,255,0.25); }
+        .main-content { display:flex; flex:1; overflow:hidden; position:relative; }
+        .map-section { flex:1; min-width:0; position:relative; background:#e8e8ec; }
+        .map-section #map { width:100%; height:100%; z-index:1; }
+        .map-overlay-info { position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:500; background:rgba(26,26,46,0.85); color:#fff; padding:8px 16px; border-radius:20px; font-size:12px; font-weight:500; pointer-events:none; backdrop-filter:blur(8px); letter-spacing:0.3px; transition:opacity 0.3s; }
+        .sidebar { width:400px; background:var(--card-bg); display:flex; flex-direction:column; border-left:1px solid var(--border); flex-shrink:0; z-index:10; box-shadow:-2px 0 20px rgba(0,0,0,0.04); }
+        .sidebar-header { padding:14px 18px; border-bottom:1px solid var(--border); font-weight:700; font-size:15px; display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+        .sidebar-header .result-count { color:#ff6b35; font-weight:800; font-size:16px; }
+        .sidebar-list { flex:1; overflow-y:auto; padding:10px 14px; display:flex; flex-direction:column; gap:10px; -webkit-overflow-scrolling:touch; }
+        .sidebar-list::-webkit-scrollbar { width:4px; }
+        .sidebar-list::-webkit-scrollbar-thumb { background:#d1d1d6; border-radius:4px; }
+        .merchant-card { background:#fafbfc; border-radius:var(--radius-sm); padding:14px 16px; cursor:pointer; transition:var(--transition); border:2px solid transparent; position:relative; display:flex; gap:12px; align-items:flex-start; }
+        .merchant-card:hover { border-color:#e0e0e8; box-shadow:var(--shadow); background:#fff; }
+        .merchant-card.highlighted { border-color:#ff6b35 !important; background:#fffaf7 !important; box-shadow:0 0 0 6px rgba(255,107,53,0.06); animation:highlight-pulse 0.6s ease-out; }
+        @keyframes highlight-pulse { 0%{ box-shadow:0 0 0 0 rgba(255,107,53,0.4); } 100%{ box-shadow:0 0 0 12px rgba(255,107,53,0); } }
+        .merchant-card .card-icon { width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0; background:#f0f4ff; }
+        .merchant-card .card-info { flex:1; min-width:0; }
+        .merchant-card .card-name { font-weight:700; font-size:15px; color:var(--text); letter-spacing:-0.3px; margin-bottom:3px; }
+        .merchant-card .card-address { font-size:12px; color:#888; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:6px; }
+        .merchant-card .card-tags-row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+        .merchant-card .card-badge { font-size:11px; padding:3px 8px; border-radius:10px; font-weight:600; }
+        .badge-type { background:#e8f4fd; color:#3b7dd8; }
+        .badge-benefit { background:#fff3e0; color:#e67a00; }
+        .merchant-card .card-distance { font-size:12px; color:#999; font-weight:500; flex-shrink:0; text-align:right; min-width:50px; }
+        .merchant-card .card-nav-btn { display:inline-flex; align-items:center; gap:4px; background:#ff6b35; color:#fff; border:none; padding:7px 14px; border-radius:16px; font-size:12px; font-weight:600; cursor:pointer; transition:var(--transition); white-space:nowrap; margin-top:6px; }
+        .merchant-card .card-nav-btn:hover { background:#e55a2b; box-shadow:0 3px 10px rgba(255,107,53,0.35); }
+        .merchant-card .card-nav-btn:active { transform:scale(0.94); }
+        .empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px 20px; color:#bbb; text-align:center; gap:10px; }
+        .empty-state .empty-emoji { font-size:52px; }
+        .empty-state .empty-text { font-size:14px; font-weight:500; }
+        @media (max-width:768px) {
+            .main-content { flex-direction:column; }
+            .map-section { height:45%; flex:none; min-height:200px; }
+            .sidebar { width:100%; flex:1; border-left:none; border-top:1px solid var(--border); }
+            .sidebar-list { gap:8px; padding:8px 10px; }
+            .merchant-card { padding:12px 14px; gap:10px; }
+            .merchant-card .card-icon { width:36px; height:36px; font-size:18px; border-radius:10px; }
+            .merchant-card .card-name { font-size:14px; }
+            .top-bar { padding:10px 12px; }
+            .top-bar .logo-text { font-size:15px; }
+            .top-bar .logo-icon { width:32px; height:32px; font-size:16px; border-radius:8px; }
+            .locate-btn { padding:7px 12px; font-size:12px; }
+            .tags-scroll-wrap { padding:8px 12px; }
+            .tag-chip { padding:7px 12px; font-size:12px; gap:3px; }
+            .tag-chip .tag-emoji { font-size:14px; }
+            .search-bar-wrap { padding:6px 12px; }
+            .search-bar-inner { padding:8px 14px; }
+            .sidebar-header { padding:10px 14px; font-size:14px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="top-bar">
+            <div class="logo-area">
+                <div class="logo-icon">🏷️</div>
+                <div>
+                    <div class="logo-text">权益商户地图</div>
+                    <div class="logo-subtitle">营口 · 特约商户导航</div>
+                </div>
+            </div>
+            <button class="locate-btn" id="locateBtn"><span class="locate-dot"></span> 📍 我的位置</button>
+        </div>
+        <div class="search-bar-wrap">
+            <div class="search-bar-inner">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="searchInput" placeholder="搜索商户名称..." autocomplete="off">
+                <button class="search-clear" id="searchClear" title="清除">✕</button>
+            </div>
+        </div>
+        <div class="tags-scroll-wrap">
+            <div class="tags-scroll" id="tagsScroll"></div>
+        </div>
+        <div class="main-content">
+            <div class="map-section">
+                <div id="map"></div>
+                <div class="map-overlay-info" id="mapOverlay">📍 正在定位...</div>
+            </div>
+            <div class="sidebar" id="sidebar">
+                <div class="sidebar-header">
+                    <span>🏪 附近商户</span>
+                    <span class="result-count" id="resultCount">0</span>家
+                </div>
+                <div class="sidebar-list" id="merchantList">
+                    <div class="empty-state">
+                        <span class="empty-emoji">🗺️</span>
+                        <span class="empty-text">点击标签筛选或搜索商户</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function() {
+            const YINGKOU_CENTER = { lat: 40.667, lng: 122.235 };
+            const merchantData = [
+                { id: 1, name: '靓车坊汽车美容（站前店）', type: 'wash', typeLabel: '刷车', address: '站前区渤海大街东段88号', lat: 40.672, lng: 122.258, benefit: '持卡享6折', icon: '🧹' },
+                { id: 2, name: '洁净洗车行（西市店）', type: 'wash', typeLabel: '刷车', address: '西市区平安路北街56号', lat: 40.663, lng: 122.215, benefit: '洗车立减15元', icon: '🧹' },
+                { id: 3, name: '爱车族汽车护理（鲅鱼圈店）', type: 'wash', typeLabel: '刷车', address: '鲅鱼圈区辽东湾大街102号', lat: 40.425, lng: 122.126, benefit: '会员8折', icon: '🧹' },
+                { id: 4, name: '营口万达广场', type: 'supermarket', typeLabel: '商超', address: '站前区市府路南段1号', lat: 40.669, lng: 122.248, benefit: '满200减30', icon: '🛒' },
+                { id: 5, name: '大商新玛特（营口店）', type: 'supermarket', typeLabel: '商超', address: '站前区东升路28号', lat: 40.675, lng: 122.265, benefit: '指定商户9折', icon: '🛒' },
+                { id: 6, name: '鲅鱼圈万隆广场', type: 'supermarket', typeLabel: '商超', address: '鲅鱼圈区昆仑大街18号', lat: 40.428, lng: 122.133, benefit: '双倍积分', icon: '🛒' },
+                { id: 7, name: '苏宁易购（站前旗舰店）', type: 'electronics', typeLabel: '家电', address: '站前区新兴大街55号', lat: 40.671, lng: 122.252, benefit: '满5000减300', icon: '🔌' },
+                { id: 8, name: '国美电器（鲅鱼圈店）', type: 'electronics', typeLabel: '家电', address: '鲅鱼圈区辽海路9号', lat: 40.427, lng: 122.128, benefit: '以旧换新补贴', icon: '🔌' },
+                { id: 9, name: '营口老边饺子（站前店）', type: 'dining', typeLabel: '餐饮', address: '站前区建设路12号', lat: 40.674, lng: 122.260, benefit: '持卡8.8折', icon: '🍜' },
+                { id: 10, name: '西塔大冷面（营口分店）', type: 'dining', typeLabel: '餐饮', address: '西市区得胜路34号', lat: 40.662, lng: 122.210, benefit: '赠小菜一份', icon: '🍜' },
+                { id: 11, name: '金刚山烤肉（鲅鱼圈店）', type: 'dining', typeLabel: '餐饮', address: '鲅鱼圈区平安大街77号', lat: 40.426, lng: 122.135, benefit: '免排队优先', icon: '🍜' },
+                { id: 12, name: '营口华夏大酒店', type: 'hotel', typeLabel: '酒店', address: '站前区渤海大街西段88号', lat: 40.670, lng: 122.238, benefit: '住3免1', icon: '🏨' },
+                { id: 13, name: '鲅鱼圈皇家园林酒店', type: 'hotel', typeLabel: '酒店', address: '鲅鱼圈区月亮湖公园旁', lat: 40.431, lng: 122.140, benefit: '升级套房', icon: '🏨' },
+                { id: 14, name: '中石化加油站（站前站）', type: 'gas', typeLabel: '加油', address: '站前区太和北街45号', lat: 40.678, lng: 122.255, benefit: '每升优惠0.5元', icon: '⛽' },
+                { id: 15, name: '中石油加油站（西市站）', type: 'gas', typeLabel: '加油', address: '西市区辽河大街22号', lat: 40.665, lng: 122.220, benefit: '满200送洗车', icon: '⛽' },
+                { id: 16, name: '成大方圆药房（站前店）', type: 'pharmacy', typeLabel: '药店', address: '站前区光华路36号', lat: 40.673, lng: 122.262, benefit: '持卡9.5折', icon: '💊' },
+                { id: 17, name: '乐刻健身（站前万达店）', type: 'fitness', typeLabel: '健身', address: '站前区万达广场3F', lat: 40.669, lng: 122.248, benefit: '首月半价', icon: '🏋️' },
+                { id: 18, name: '威尔仕健身（鲅鱼圈店）', type: 'fitness', typeLabel: '健身', address: '鲅鱼圈区万隆广场4F', lat: 40.428, lng: 122.133, benefit: '办卡送私教课', icon: '🏋️' },
+                { id: 19, name: '万达影城（营口万达店）', type: 'cinema', typeLabel: '影城', address: '站前区万达广场4F', lat: 40.669, lng: 122.248, benefit: '购票5折', icon: '🎬' },
+                { id: 20, name: 'CGV影城（鲅鱼圈店）', type: 'cinema', typeLabel: '影城', address: '鲅鱼圈区昆仑大街万隆广场5F', lat: 40.428, lng: 122.133, benefit: '买一赠一', icon: '🎬' }
+            ];
+            const typeConfig = {
+                all: { label: '全部', emoji: '🏷️' },
+                wash: { label: '刷车', emoji: '🧹' },
+                supermarket: { label: '商超', emoji: '🛒' },
+                electronics: { label: '家电', emoji: '🔌' },
+                dining: { label: '餐饮', emoji: '🍜' },
+                hotel: { label: '酒店', emoji: '🏨' },
+                gas: { label: '加油', emoji: '⛽' },
+                pharmacy: { label: '药店', emoji: '💊' },
+                fitness: { label: '健身', emoji: '🏋️' },
+                cinema: { label: '影城', emoji: '🎬' }
+            };
+            let currentPosition = { lat: YINGKOU_CENTER.lat, lng: YINGKOU_CENTER.lng };
+            let activeType = 'all';
+            let searchQuery = '';
+            let map = null;
+            let markersLayer = null;
+            let userMarker = null;
+            let allMerchants = [...merchantData];
+            let highlightedCardId = null;
+            function haversineDistance(lat1, lng1, lat2, lng2) {
+                const R = 6371000;
+                const dLat = (lat2 - lat1) * Math.PI / 180;
+                const dLng = (lng2 - lng1) * Math.PI / 180;
+                const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+                return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            }
+            function formatDistance(m) { return m<1000 ? Math.round(m)+'m' : (m/1000).toFixed(1)+'km'; }
+            function getFilteredMerchants() {
+                let filtered = [...allMerchants];
+                if (activeType !== 'all') filtered = filtered.filter(m => m.type === activeType);
+                if (searchQuery.trim()) {
+                    const q = searchQuery.trim().toLowerCase();
+                    filtered = filtered.filter(m => m.name.toLowerCase().includes(q) || m.address.toLowerCase().includes(q) || m.typeLabel.toLowerCase().includes(q));
+                }
+                filtered.forEach(m => m.distance = haversineDistance(currentPosition.lat, currentPosition.lng, m.lat, m.lng));
+                filtered.sort((a,b) => a.distance - b.distance);
+                return filtered;
+            }
+            function initMap() {
+                map = L.map('map', {
+                    center: [YINGKOU_CENTER.lat, YINGKOU_CENTER.lng],
+                    zoom: 12,
+                    zoomControl: true,
+                    attributionControl: false,
+                });
+                L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+                    subdomains: '1234',
+                    maxZoom: 19,
+                    attribution: '© 高德地图'
+                }).addTo(map);
+                markersLayer = L.layerGroup().addTo(map);
+                const userIcon = L.divIcon({
+                    html: '<div style="width:22px;height:22px;background:#4a6cf7;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 10px rgba(74,108,247,0.5);animation:pulse-dot 2s infinite;"></div>',
+                    className: '', iconSize:[22,22], iconAnchor:[11,11]
+                });
+                userMarker = L.marker([currentPosition.lat, currentPosition.lng], {icon:userIcon, zIndexOffset:1000}).addTo(map);
+                userMarker.bindTooltip('📍 我的位置');
+                refreshAll();
+            }
+            function updateMapOverlay() {
+                const overlay = document.getElementById('mapOverlay');
+                const filtered = getFilteredMerchants();
+                if (!filtered.length) overlay.textContent = searchQuery.trim() ? '🔍 未找到匹配商户' : '📍 附近暂无该类型商户';
+                else overlay.textContent = `📍 附近 ${filtered.length} 家${activeType==='all'?'权益':typeConfig[activeType]?.label||''}商户`;
+                overlay.style.opacity = '1';
+                clearTimeout(overlay._timeout);
+                overlay._timeout = setTimeout(()=> overlay.style.opacity='0.6', 3000);
+            }
+            function updateMapMarkers(merchants, flyToFit=false) {
+                markersLayer.clearLayers();
+                if (!merchants.length) return;
+                const bounds = [];
+                const fromLng = currentPosition.lng;
+                const fromLat = currentPosition.lat;
+                merchants.forEach(m => {
+                    const isHL = m.id === highlightedCardId;
+                    const size = isHL ? 36 : 28;
+                    const html = `<div style="width:${size}px;height:${size}px;background:${isHL?'#ff6b35':'#fff'};border:${isHL?4:2}px solid ${isHL?'#ff6b35':'#555'};border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:${isHL?18:14}px;box-shadow:0 3px 12px rgba(0,0,0,${isHL?0.5:0.25});cursor:pointer;">${m.icon}</div>`;
+                    const icon = L.divIcon({html, className:'', iconSize:[size,size], iconAnchor:[size/2,size/2]});
+                    const marker = L.marker([m.lat, m.lng], {icon}).addTo(markersLayer);
+                    const dist = formatDistance(m.distance || haversineDistance(currentPosition.lat, currentPosition.lng, m.lat, m.lng));
+                    const navUrl = `https://uri.amap.com/navigation?from=${fromLng},${fromLat},我的位置&to=${m.lng},${m.lat},${encodeURIComponent(m.name)}&mode=car&callnative=1`;
+                    marker.bindPopup(`
+                        <div style="font-family:sans-serif;min-width:180px;padding:4px 0;">
+                            <div style="font-weight:700;font-size:15px;">${m.icon} ${m.name}</div>
+                            <div style="font-size:12px;color:#888;">📍 ${m.address}</div>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0;">
+                                <span style="background:#e8f4fd;color:#3b7dd8;padding:2px 8px;border-radius:10px;font-size:11px;">${m.typeLabel}</span>
+                                <span style="background:#fff3e0;color:#e67a00;padding:2px 8px;border-radius:10px;font-size:11px;">${m.benefit}</span>
+                                <span style="color:#999;font-size:11px;">距您 ${dist}</span>
+                            </div>
+                            <button onclick="window.open('${navUrl}','_blank')" style="margin-top:6px;width:100%;padding:8px;background:#ff6b35;color:#fff;border:none;border-radius:16px;font-size:12px;font-weight:600;">🚗 导航至此</button>
+                        </div>
+                    `, {maxWidth:280});
+                    marker.on('click', ()=>{ highlightCard(m.id); scrollToCard(m.id); });
+                    bounds.push([m.lat, m.lng]);
+                });
+                if (flyToFit && bounds.length) map.flyToBounds(L.latLngBounds(bounds).pad(0.15), {duration:0.6, maxZoom:15});
+                bounds.push([currentPosition.lat, currentPosition.lng]);
+                if (bounds.length>=2 && !flyToFit) {
+                    const lb = L.latLngBounds(bounds);
+                    if (!map.getBounds().contains(lb)) map.flyToBounds(lb.pad(0.12), {duration:0.5, maxZoom:15});
+                }
+            }
+            function renderMerchantList(merchants) {
+                const listEl = document.getElementById('merchantList');
+                const countEl = document.getElementById('resultCount');
+                countEl.textContent = merchants.length;
+                if (!merchants.length) {
+                    listEl.innerHTML = `<div class="empty-state"><span class="empty-emoji">${searchQuery?'🔍':'📍'}</span><span class="empty-text">${searchQuery?'没有找到匹配的商户':'该类型附近暂无商户'}</span></div>`;
+                    return;
+                }
+                listEl.innerHTML = merchants.map(m => {
+                    const dist = formatDistance(m.distance);
+                    return `<div class="merchant-card ${m.id===highlightedCardId?'highlighted':''}" data-merchant-id="${m.id}" onclick="window._selectMerchant(${m.id})">
+                        <div class="card-icon" style="background:#f0f4ff;">${m.icon}</div>
+                        <div class="card-info">
+                            <div class="card-name">${m.name}</div>
+                            <div class="card-address">📍 ${m.address}</div>
+                            <div class="card-tags-row">
+                                <span class="card-badge badge-type">${m.typeLabel}</span>
+                                <span class="card-badge badge-benefit">${m.benefit}</span>
+                            </div>
+                            <button class="card-nav-btn" onclick="event.stopPropagation();window._navigateTo(${m.lng},${m.lat},'${m.name.replace(/'/g,"\\'")}');">🚗 导航</button>
+                        </div>
+                        <div class="card-distance">${dist}</div>
+                    </div>`;
+                }).join('');
+            }
+            function highlightCard(id) {
+                highlightedCardId = id;
+                document.querySelectorAll('.merchant-card').forEach(c => c.classList.toggle('highlighted', parseInt(c.dataset.merchantId)===id));
+                updateMapMarkers(getFilteredMerchants(), false);
+            }
+            function scrollToCard(id) {
+                const card = document.querySelector(`.merchant-card[data-merchant-id="${id}"]`);
+                if (card) card.scrollIntoView({behavior:'smooth', block:'center'});
+            }
+            function refreshAll(fly=false) {
+                const filtered = getFilteredMerchants();
+                renderMerchantList(filtered);
+                updateMapMarkers(filtered, fly);
+                updateMapOverlay();
+                updateTagCounts();
+            }
+            function buildTagChips() {
+                const tagsScroll = document.getElementById('tagsScroll');
+                tagsScroll.innerHTML = Object.keys(typeConfig).map(t => {
+                    const cfg = typeConfig[t];
+                    const count = t==='all' ? allMerchants.length : allMerchants.filter(m=>m.type===t).length;
+                    return `<div class="tag-chip ${activeType===t?'active':''}" data-type="${t}" onclick="window._setType('${t}')"><span class="tag-emoji">${cfg.emoji}</span> ${cfg.label} <span class="tag-count">${count}</span></div>`;
+                }).join('');
+            }
+            function updateTagCounts() {
+                document.querySelectorAll('.tag-chip').forEach(chip => {
+                    const t = chip.dataset.type;
+                    const count = t==='all' ? allMerchants.length : allMerchants.filter(m=>m.type===t).length;
+                    chip.querySelector('.tag-count').textContent = count;
+                    chip.classList.toggle('active', t===activeType);
+                });
+            }
+            window._setType = function(type) {
+                activeType = type;
+                highlightedCardId = null;
+                document.querySelectorAll('.tag-chip').forEach(c => c.classList.toggle('active', c.dataset.type===type));
+                refreshAll(true);
+            };
+            window._selectMerchant = function(id) {
+                highlightedCardId = id;
+                const filtered = getFilteredMerchants();
+                const m = filtered.find(x=>x.id===id);
+                if (m) {
+                    map.flyTo([m.lat, m.lng], 16, {duration:0.5});
+                    setTimeout(()=> markersLayer.eachLayer(layer => { if(layer.getLatLng && layer.getLatLng().lat===m.lat && layer.getLatLng().lng===m.lng) layer.openPopup(); }), 600);
+                }
+                renderMerchantList(filtered);
+                updateMapMarkers(filtered, false);
+                scrollToCard(id);
+            };
+            window._navigateTo = function(lng, lat, name) {
+                const fromLng = currentPosition.lng;
+                const fromLat = currentPosition.lat;
+                const url = `https://uri.amap.com/navigation?from=${fromLng},${fromLat},我的位置&to=${lng},${lat},${encodeURIComponent(name)}&mode=car&callnative=1`;
+                window.open(url, '_blank');
+                showToast('🚗 正在打开导航，起点为您当前位置');
+            };
+            function setSearchQuery(q) {
+                searchQuery = q;
+                highlightedCardId = null;
+                document.getElementById('searchClear').classList.toggle('visible', q.trim().length>0);
+                refreshAll(true);
+            }
+            function locateUser(showAlert=true) {
+                const overlay = document.getElementById('mapOverlay');
+                overlay.textContent = '📍 正在定位...';
+                overlay.style.opacity = '1';
+                if ('geolocation' in navigator) {
+                    navigator.geolocation.getCurrentPosition(pos => {
+                        currentPosition = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                        userMarker.setLatLng([currentPosition.lat, currentPosition.lng]);
+                        map.setView([currentPosition.lat, currentPosition.lng], 14, {animate:true, duration:0.8});
+                        highlightedCardId = null;
+                        refreshAll(true);
+                        overlay.textContent = '✅ 定位成功！';
+                        if (showAlert) showToast('📍 已定位到您的位置');
+                        setTimeout(()=> overlay.style.opacity='0.6', 2000);
+                    }, err => {
+                        console.warn(err);
+                        overlay.textContent = '⚠️ 定位失败，使用默认位置（营口）';
+                        if (showAlert) showToast('⚠️ 定位失败，已使用默认位置');
+                        refreshAll(true);
+                        setTimeout(()=> overlay.style.opacity='0.6', 2500);
+                    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+                } else {
+                    overlay.textContent = '⚠️ 浏览器不支持定位';
+                    refreshAll(true);
+                }
+            }
+            function showToast(msg) {
+                let toast = document.getElementById('toast');
+                if (!toast) {
+                    toast = document.createElement('div');
+                    toast.id = 'toast';
+                    toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:rgba(26,26,46,0.9);color:#fff;padding:10px 22px;border-radius:22px;font-size:14px;font-weight:600;z-index:9999;pointer-events:none;transition:all 0.3s;opacity:0;backdrop-filter:blur(8px);white-space:nowrap;';
+                    document.body.appendChild(toast);
+                }
+                toast.textContent = msg;
+                toast.style.opacity = '1';
+                toast.style.bottom = '30px';
+                clearTimeout(toast._timeout);
+                toast._timeout = setTimeout(()=> { toast.style.opacity='0'; toast.style.bottom='20px'; }, 2000);
+            }
+            function bindEvents() {
+                document.getElementById('locateBtn').addEventListener('click', ()=> locateUser(true));
+                const input = document.getElementById('searchInput');
+                const clear = document.getElementById('searchClear');
+                let timer;
+                input.addEventListener('input', ()=> {
+                    clearTimeout(timer);
+                    timer = setTimeout(()=> setSearchQuery(input.value), 300);
+                });
+                input.addEventListener('keydown', e => { if(e.key==='Enter') { clearTimeout(timer); setSearchQuery(input.value); input.blur(); } });
+                clear.addEventListener('click', ()=> { input.value=''; setSearchQuery(''); input.focus(); });
+                map.on('click', e => {
+                    if (e.originalEvent.target === map.getContainer() || e.originalEvent.target.classList.contains('leaflet-container')) {
+                        highlightedCardId = null;
+                        const filtered = getFilteredMerchants();
+                        renderMerchantList(filtered);
+                        updateMapMarkers(filtered, false);
+                    }
+                });
+                window.addEventListener('resize', ()=> map?.invalidateSize());
+            }
+            function init() {
+                buildTagChips();
+                initMap();
+                bindEvents();
+                setTimeout(()=> locateUser(false), 800);
+            }
+            document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', init) : init();
+        })();
+    </script>
+</body>
+</html>
